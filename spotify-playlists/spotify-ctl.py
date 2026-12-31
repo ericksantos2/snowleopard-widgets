@@ -14,9 +14,13 @@ Uso:
 
 from __future__ import annotations
 
+import glob
 import json
+import os
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import time
@@ -120,14 +124,70 @@ def build_status() -> dict:
     }
 
 
+def wf_ipc_call(method: str, data: dict | None = None) -> dict | None:
+    sock_path = os.environ.get("WAYFIRE_SOCKET")
+    if not sock_path:
+        rt = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+        socks = sorted(glob.glob(f"{rt}/wayfire-wayland-*.socket"))
+        sock_path = socks[0] if socks else None
+    if not sock_path:
+        return None
+    payload: dict = {"method": method}
+    if data:
+        payload["data"] = data
+    raw = json.dumps(payload).encode("utf-8")
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(0.5)
+            s.connect(sock_path)
+            s.sendall(struct.pack("<I", len(raw)) + raw)
+            hdr = s.recv(4)
+            if len(hdr) < 4:
+                return None
+            ln = struct.unpack("<I", hdr)[0]
+            buf = b""
+            while len(buf) < ln:
+                chunk = s.recv(min(4096, ln - len(buf)))
+                if not chunk:
+                    break
+                buf += chunk
+            return json.loads(buf.decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def get_focused_view() -> tuple[int | None, str]:
+    res = wf_ipc_call("window-rules/get-focused-view")
+    info = (res or {}).get("info")
+    if isinstance(info, dict):
+        vid = info.get("id")
+        app_id = str(info.get("app-id") or "")
+        return (vid if isinstance(vid, int) else None), app_id
+    return None, ""
+
+
+def restore_focus_if_stolen(prev_id: int | None, prev_app: str) -> None:
+    if prev_id is None or prev_app.lower() == "spotify":
+        return
+    for _ in range(10):
+        time.sleep(0.05)
+        cur_id, cur_app = get_focused_view()
+        if cur_id != prev_id and cur_app.lower() == "spotify":
+            wf_ipc_call("window-rules/focus-view", {"id": prev_id})
+            return
+
+
 def play_uri(raw: str) -> int:
     uri = to_spotify_uri(raw)
     if not uri:
         print(f"URI/link Spotify inválido: {raw}", file=sys.stderr)
         return 2
 
+    prev_id, prev_app = get_focused_view()
+
     if spotify_running():
         code, _ = run_playerctl(["open", uri])
+        restore_focus_if_stolen(prev_id, prev_app)
         return code
 
     exe = shutil.which("spotify")
