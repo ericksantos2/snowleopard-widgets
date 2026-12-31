@@ -16,8 +16,10 @@ Uso:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 BUS_NAME = "me.timschneeberger.GalaxyBudsClient"
@@ -25,6 +27,7 @@ DEV_PATH = "/me/timschneeberger/galaxybudsclient/device"
 DEV_IFACE = "me.timschneeberger.GalaxyBudsClient.Device"
 APP_PATH = "/me/timschneeberger/galaxybudsclient"
 APP_IFACE = "me.timschneeberger.GalaxyBudsClient.Application"
+CASE_CACHE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "snowleopard-buds-case.json"
 
 MODE_TO_DBUS = {
     "anc": "NoiseReduction",
@@ -82,6 +85,23 @@ def normalize_mode(raw: Any) -> str | None:
     return None
 
 
+def resolve_case_battery(raw_val: Any) -> int | None:
+    """Galaxy Buds enviam BatteryCase=0 quando o estojo está fechado; guarda o último valor válido."""
+    if isinstance(raw_val, int) and 1 <= raw_val <= 100:
+        try:
+            CASE_CACHE.write_text(json.dumps({"case": raw_val}), encoding="utf-8")
+        except OSError:
+            pass
+        return raw_val
+    try:
+        cached = json.loads(CASE_CACHE.read_text(encoding="utf-8")).get("case")
+        if isinstance(cached, int) and 1 <= cached <= 100:
+            return cached
+    except (OSError, json.JSONDecodeError, ValueError):
+        pass
+    return None
+
+
 def build_status() -> dict[str, Any]:
     data, err = fetch_raw_device()
     if data is None:
@@ -94,10 +114,13 @@ def build_status() -> dict[str, Any]:
     parts: list[str] = []
     bat_l = data.get("BatteryLeft")
     bat_r = data.get("BatteryRight")
+    bat_c = resolve_case_battery(data.get("BatteryCase"))
     if isinstance(bat_l, int) and 0 <= bat_l <= 100:
         parts.append(f"L {bat_l}%")
     if isinstance(bat_r, int) and 0 <= bat_r <= 100:
         parts.append(f"R {bat_r}%")
+    if bat_c is not None:
+        parts.append(f"Estojo {bat_c}%")
 
     mode = normalize_mode(data.get("NoiseControlMode"))
     active = [mode] if mode else []
