@@ -179,13 +179,19 @@ def get_spotify_window_state() -> tuple[int | None, bool, bool]:
         if not isinstance(v, dict):
             continue
         app_id = str(v.get("app-id") or "").lower()
-        if app_id == "spotify":
-            vid = v.get("id")
-            return (
-                vid if isinstance(vid, int) else None,
-                bool(v.get("minimized", False)),
-                bool(v.get("activated", False)),
-            )
+        if app_id != "spotify":
+            continue
+        # Ignora janelas internas/dummy não mapeadas do Electron/Spotify (title == "nil")
+        if not v.get("mapped") and not v.get("minimized"):
+            continue
+        if str(v.get("title") or "") == "nil":
+            continue
+        vid = v.get("id")
+        return (
+            vid if isinstance(vid, int) else None,
+            bool(v.get("minimized", False)),
+            bool(v.get("activated", False)),
+        )
     return None, False, False
 
 
