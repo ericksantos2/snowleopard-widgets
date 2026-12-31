@@ -28,6 +28,7 @@ from pathlib import Path
 
 WIDGET_DIR = Path.home() / ".config" / "snowleopard" / "widgets" / "spotify-playlists"
 PLAYLISTS_FILE = WIDGET_DIR / "playlists.json"
+LAST_PLAYLIST_CACHE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "snowleopard-spotify-last.json"
 
 URI_RE = re.compile(r"spotify:(playlist|album|track):([A-Za-z0-9]+)")
 URL_RE = re.compile(r"open\.spotify\.com/(?:intl-[a-z-]+/)?(playlist|album|track)/([A-Za-z0-9]+)")
@@ -93,6 +94,21 @@ def spotify_running() -> bool:
     return code == 0 and bool(out)
 
 
+def load_last_uri() -> str:
+    try:
+        data = json.loads(LAST_PLAYLIST_CACHE.read_text(encoding="utf-8"))
+        return str(data.get("last_uri") or "")
+    except (OSError, ValueError):
+        return ""
+
+
+def save_last_uri(uri: str) -> None:
+    try:
+        LAST_PLAYLIST_CACHE.write_text(json.dumps({"last_uri": uri}), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def build_status() -> dict:
     raw = load_raw_playlists()
     items = [{"id": it["uri"], "label": it["name"]} for it in raw]
@@ -121,6 +137,7 @@ def build_status() -> dict:
         "subtitle": subtitle,
         "active_actions": [],
         "select_items": items,
+        "selected_id": load_last_uri(),
     }
 
 
@@ -204,13 +221,15 @@ def restore_spotify_and_focus(
 ) -> None:
     if sp_was_active and not sp_was_min:
         return
+    # Se estava minimizado OU sem janela visível (fechado em segundo plano/tray), re-minimiza se abrir
+    should_minimize = sp_was_min or (sp_id is None)
     restored_focus = False
     restored_min = False
-    for _ in range(30):  # até 1.5s
+    for _ in range(36):  # até 1.8s
         time.sleep(0.05)
         cur_sp_id, cur_sp_min, cur_sp_active = get_spotify_window_state()
         target_sp = cur_sp_id if cur_sp_id is not None else sp_id
-        if sp_was_min and not restored_min and target_sp is not None and not cur_sp_min:
+        if should_minimize and not restored_min and target_sp is not None and not cur_sp_min:
             wf_ipc_call("wm-actions/set-minimized", {"view_id": target_sp, "state": True})
             restored_min = True
         if not restored_focus and prev_id is not None and prev_app.lower() != "spotify":
@@ -218,7 +237,7 @@ def restore_spotify_and_focus(
             if cur_id != prev_id and (cur_app.lower() == "spotify" or cur_sp_active):
                 wf_ipc_call("window-rules/focus-view", {"id": prev_id})
                 restored_focus = True
-        if (restored_min or not sp_was_min) and (restored_focus or prev_id is None or prev_app.lower() == "spotify"):
+        if (restored_min or not should_minimize) and (restored_focus or prev_id is None or prev_app.lower() == "spotify"):
             if restored_min or restored_focus:
                 return
 
@@ -229,6 +248,7 @@ def play_uri(raw: str) -> int:
         print(f"URI/link Spotify inválido: {raw}", file=sys.stderr)
         return 2
 
+    save_last_uri(uri)
     prev_id, prev_app = get_focused_view()
     sp_id, sp_was_min, sp_was_active = get_spotify_window_state()
 
