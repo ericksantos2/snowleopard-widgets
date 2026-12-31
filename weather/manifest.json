@@ -4,6 +4,12 @@
   "description": "Carregando previsão...",
   "open_exec": "xdg-open https://wttr.in/",
   "status_cmd": "python3 \"$HOME/.config/snowleopard/widgets/weather/weather-ctl.py\" status",
+  "config_mode": "search_select",
+  "search_placeholder": "Pesquisar cidade...",
+  "search_cmd": "python3 \"$HOME/.config/snowleopard/widgets/weather/weather-ctl.py\" search __QUERY__",
+  "save_cmd": "python3 \"$HOME/.config/snowleopard/widgets/weather/weather-ctl.py\" set __VALUE__",
+  "clear_label": "Usar localização automática (IP)",
+  "clear_cmd": "python3 \"$HOME/.config/snowleopard/widgets/weather/weather-ctl.py\" clear",
   "actions": [
     {
       "id": "refresh",

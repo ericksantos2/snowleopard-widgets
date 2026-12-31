@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Widget de Clima para o Snow Leopard Modernized (Open-Meteo, sem API key).
 
-Configuração opcional em ~/.config/snowleopard/widgets/weather/config.json:
-  { "city": "São Paulo", "lat": -23.55, "lon": -46.63 }
-Se não existir, detecta automaticamente a cidade aproximada via ipwho.is.
-
 Uso:
-  weather-ctl.py status   # Usa cache de 15 min
-  weather-ctl.py refresh  # Força atualização imediata
+  weather-ctl.py status               # Usa cache de 15 min
+  weather-ctl.py refresh              # Força atualização imediata
+  weather-ctl.py search <consulta>    # Busca cidades reais via Open-Meteo Geocoding
+  weather-ctl.py set <cidade|lat|lon> # Salva cidade escolhida e limpa cache
+  weather-ctl.py clear                # Volta para detecção automática por IP
 """
 
 from __future__ import annotations
@@ -50,13 +49,77 @@ WMO_DESC = {
 }
 
 
-def http_json(url: str, timeout: float = 4.0) -> dict[str, Any] | None:
+def http_json(url: str, timeout: float = 4.5) -> dict[str, Any] | None:
     req = urllib.request.Request(url, headers={"User-Agent": "snowleopard-widgets/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except Exception:
         return None
+
+
+def clear_cache() -> None:
+    try:
+        if CACHE_FILE.exists():
+            CACHE_FILE.unlink()
+    except OSError:
+        pass
+
+
+def search_cities(query: str) -> list[dict[str, str]]:
+    q = query.strip()
+    if not q:
+        return []
+    url = (
+        "https://geocoding-api.open-meteo.com/v1/search?count=5&language=pt&format=json&name="
+        + urllib.parse.quote(q)
+    )
+    data = http_json(url)
+    results = (data or {}).get("results") or []
+    out: list[dict[str, str]] = []
+    for r in results:
+        name = str(r.get("name") or "").strip()
+        lat = r.get("latitude")
+        lon = r.get("longitude")
+        if not name or not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+            continue
+        admin = str(r.get("admin1") or "").strip()
+        country = str(r.get("country") or "").strip()
+        suffix_parts = [p for p in (admin, country) if p and p != name]
+        label = f"{name} — {', '.join(suffix_parts)}" if suffix_parts else name
+        out.append({"id": f"{name}|{lat:.4f}|{lon:.4f}", "label": label})
+    return out
+
+
+def set_city(value: str) -> int:
+    parts = value.split("|")
+    if len(parts) == 3:
+        city = parts[0].strip()
+        try:
+            lat = float(parts[1])
+            lon = float(parts[2])
+        except ValueError:
+            return 2
+        payload: dict[str, Any] = {"city": city, "lat": lat, "lon": lon}
+    else:
+        city = value.strip()
+        if not city:
+            return 2
+        payload = {"city": city}
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG_FILE.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    clear_cache()
+    return 0
+
+
+def clear_city() -> int:
+    try:
+        if CONFIG_FILE.exists():
+            CONFIG_FILE.unlink()
+    except OSError:
+        return 1
+    clear_cache()
+    return 0
 
 
 def resolve_location() -> tuple[str, float, float] | None:
@@ -69,14 +132,10 @@ def resolve_location() -> tuple[str, float, float] | None:
             if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
                 return city or "Local", float(lat), float(lon)
             if city:
-                geo = http_json(
-                    "https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name="
-                    + urllib.parse.quote(city)
-                )
-                results = (geo or {}).get("results") or []
-                if results:
-                    r = results[0]
-                    return r.get("name", city), float(r["latitude"]), float(r["longitude"])
+                matches = search_cities(city)
+                if matches:
+                    p = matches[0]["id"].split("|")
+                    return p[0], float(p[1]), float(p[2])
         except Exception:
             pass
 
@@ -143,10 +202,20 @@ def fetch_weather(force: bool = False) -> dict[str, Any]:
 
 
 def main() -> int:
-    force = len(sys.argv) >= 2 and sys.argv[1] == "refresh"
-    res = fetch_weather(force=force)
-    print(json.dumps({k: v for k, v in res.items() if not k.startswith("_")}, ensure_ascii=False))
-    return 0
+    cmd = sys.argv[1] if len(sys.argv) >= 2 else "status"
+    if cmd in ("status", "refresh"):
+        res = fetch_weather(force=(cmd == "refresh"))
+        print(json.dumps({k: v for k, v in res.items() if not k.startswith("_")}, ensure_ascii=False))
+        return 0
+    if cmd == "search" and len(sys.argv) >= 3:
+        print(json.dumps(search_cities(sys.argv[2]), ensure_ascii=False))
+        return 0
+    if cmd == "set" and len(sys.argv) >= 3:
+        return set_city(sys.argv[2])
+    if cmd == "clear":
+        return clear_city()
+    print("Uso: weather-ctl.py [status | refresh | search <q> | set <id> | clear]", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

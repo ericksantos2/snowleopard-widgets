@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Widget de Playlists do Spotify (sem login / sem OAuth) via MPRIS/URI.
 
-Adicione suas playlists favoritas em:
+As playlists ficam salvas em:
   ~/.config/snowleopard/widgets/spotify-playlists/playlists.json
 
-Aceita tanto links do navegador (https://open.spotify.com/playlist/...) quanto
-URIs diretas (spotify:playlist:...).
-
 Uso:
-  spotify-ctl.py status        # Lista playlists no dropdown + música atual
-  spotify-ctl.py play <uri>    # Abre a playlist direto no app Spotify e dá play
+  spotify-ctl.py status               # Lista playlists no dropdown + música atual
+  spotify-ctl.py play <uri>           # Abre a playlist direto no app Spotify e dá play
+  spotify-ctl.py list                 # Lista playlists para o editor inline
+  spotify-ctl.py add <nome> <url/uri> # Adiciona nova playlist
+  spotify-ctl.py remove <indice>      # Remove playlist pelo índice
 """
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ from pathlib import Path
 
 WIDGET_DIR = Path.home() / ".config" / "snowleopard" / "widgets" / "spotify-playlists"
 PLAYLISTS_FILE = WIDGET_DIR / "playlists.json"
-EXAMPLE_FILE = Path(__file__).resolve().parent / "playlists.example.json"
 
 URI_RE = re.compile(r"spotify:(playlist|album|track):([A-Za-z0-9]+)")
 URL_RE = re.compile(r"open\.spotify\.com/(?:intl-[a-z-]+/)?(playlist|album|track)/([A-Za-z0-9]+)")
@@ -41,12 +40,11 @@ def to_spotify_uri(raw: str) -> str | None:
     return None
 
 
-def load_playlists() -> list[dict[str, str]]:
-    path = PLAYLISTS_FILE if PLAYLISTS_FILE.is_file() else EXAMPLE_FILE
-    if not path.is_file():
+def load_raw_playlists() -> list[dict[str, str]]:
+    if not PLAYLISTS_FILE.is_file():
         return []
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(PLAYLISTS_FILE.read_text(encoding="utf-8"))
     except Exception:
         return []
     if not isinstance(raw, list):
@@ -56,10 +54,17 @@ def load_playlists() -> list[dict[str, str]]:
         if not isinstance(entry, dict):
             continue
         name = str(entry.get("name") or "").strip()
-        uri = to_spotify_uri(str(entry.get("uri") or entry.get("url") or ""))
+        url = str(entry.get("url") or entry.get("uri") or "").strip()
+        uri = to_spotify_uri(url)
         if name and uri:
-            items.append({"id": uri, "label": name})
+            items.append({"name": name, "url": url, "uri": uri})
     return items
+
+
+def save_raw_playlists(items: list[dict[str, str]]) -> None:
+    PLAYLISTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    clean = [{"name": it["name"], "url": it["url"]} for it in items]
+    PLAYLISTS_FILE.write_text(json.dumps(clean, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def run_playerctl(args: list[str], timeout: float = 2.0) -> tuple[int, str]:
@@ -85,11 +90,12 @@ def spotify_running() -> bool:
 
 
 def build_status() -> dict:
-    items = load_playlists()
+    raw = load_raw_playlists()
+    items = [{"id": it["uri"], "label": it["name"]} for it in raw]
     if not items:
         return {
             "connected": True,
-            "subtitle": "Edite playlists.json para adicionar links do Spotify",
+            "subtitle": "Nenhuma playlist — clique em Editar Widgets → ⚙",
             "active_actions": [],
             "select_items": [],
         }
@@ -136,13 +142,42 @@ def play_uri(raw: str) -> int:
         stderr=subprocess.DEVNULL,
         start_new_session=True,
     )
-    # Aguarda o Spotify registrar no MPRIS e envia Play
     for _ in range(15):
         time.sleep(0.5)
         if spotify_running():
             run_playerctl(["open", uri])
             run_playerctl(["play"])
             return 0
+    return 0
+
+
+def cmd_list() -> int:
+    raw = load_raw_playlists()
+    out = [{"id": str(i), "name": it["name"], "value": it["url"]} for i, it in enumerate(raw)]
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+def cmd_add(name: str, url: str) -> int:
+    name = name.strip()
+    uri = to_spotify_uri(url)
+    if not name or not uri:
+        return 2
+    items = load_raw_playlists()
+    items.append({"name": name, "url": url.strip(), "uri": uri})
+    save_raw_playlists(items)
+    return 0
+
+
+def cmd_remove(idx_str: str) -> int:
+    try:
+        idx = int(idx_str)
+    except ValueError:
+        return 2
+    items = load_raw_playlists()
+    if 0 <= idx < len(items):
+        items.pop(idx)
+        save_raw_playlists(items)
     return 0
 
 
@@ -153,7 +188,13 @@ def main() -> int:
         return 0
     if cmd == "play" and len(sys.argv) >= 3:
         return play_uri(sys.argv[2])
-    print("Uso: spotify-ctl.py [status | play <uri-ou-link>]", file=sys.stderr)
+    if cmd == "list":
+        return cmd_list()
+    if cmd == "add" and len(sys.argv) >= 4:
+        return cmd_add(sys.argv[2], sys.argv[3])
+    if cmd == "remove" and len(sys.argv) >= 3:
+        return cmd_remove(sys.argv[2])
+    print("Uso: spotify-ctl.py [status | play <uri> | list | add <nome> <url> | remove <idx>]", file=sys.stderr)
     return 2
 
 

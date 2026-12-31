@@ -5,5 +5,11 @@
   "open_exec": "spotify",
   "status_cmd": "python3 \"$HOME/.config/snowleopard/widgets/spotify-playlists/spotify-ctl.py\" status",
   "select_label": "Tocar",
-  "select_exec": "python3 \"$HOME/.config/snowleopard/widgets/spotify-playlists/spotify-ctl.py\" play __VALUE__"
+  "select_exec": "python3 \"$HOME/.config/snowleopard/widgets/spotify-playlists/spotify-ctl.py\" play __VALUE__",
+  "config_mode": "item_list",
+  "list_cmd": "python3 \"$HOME/.config/snowleopard/widgets/spotify-playlists/spotify-ctl.py\" list",
+  "add_cmd": "python3 \"$HOME/.config/snowleopard/widgets/spotify-playlists/spotify-ctl.py\" add __NAME__ __VALUE__",
+  "remove_cmd": "python3 \"$HOME/.config/snowleopard/widgets/spotify-playlists/spotify-ctl.py\" remove __ID__",
+  "name_placeholder": "Nome da playlist (ex.: Treino)",
+  "value_placeholder": "Link ou URI do Spotify"
 }
