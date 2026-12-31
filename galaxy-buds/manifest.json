@@ -1,0 +1,24 @@
+{
+  "name": "Galaxy Buds 4",
+  "icon": "audio-headphones-symbolic",
+  "description": "Conecte o fone para controlar o ANC",
+  "open_exec": "galaxybudsclient action --execute ToggleManagerVisibility",
+  "status_cmd": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" status",
+  "actions": [
+    {
+      "id": "anc",
+      "label": "ANC",
+      "exec": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" mode anc"
+    },
+    {
+      "id": "ambient",
+      "label": "Ambiente",
+      "exec": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" mode ambient"
+    },
+    {
+      "id": "off",
+      "label": "Off",
+      "exec": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" mode off"
+    }
+  ]
+}
