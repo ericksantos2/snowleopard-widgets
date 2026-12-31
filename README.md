@@ -29,7 +29,7 @@ A variante padrão (Clean) não inclui o carregador de widgets.
 
 ### `galaxy-buds`
 Card para **Galaxy Buds 4** usando o CLI/IPC D-Bus nativo do `galaxybudsclient` (`galaxybudsclient-bin`):
-- Exibe bateria **L / R / Estojo** (quando conectado).
+- Exibe bateria **L / R** (quando conectado).
 - Botões inline: **ANC**, **Ambiente** e **Off**.
 - Clique no título do card abre a janela do **GalaxyBudsClient**.
 

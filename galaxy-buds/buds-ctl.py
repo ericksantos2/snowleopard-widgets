@@ -144,15 +144,12 @@ def build_status() -> dict[str, Any]:
     flat = flatten_dict(data)
     bat_l = pick_int(flat, ["batteryleft", "battery_left", "left_battery", "battery_l"])
     bat_r = pick_int(flat, ["batteryright", "battery_right", "right_battery", "battery_r"])
-    bat_c = pick_int(flat, ["batterycase", "battery_case", "case_battery", "battery_c"])
 
     parts: list[str] = []
     if bat_l is not None:
         parts.append(f"L {bat_l}%")
     if bat_r is not None:
         parts.append(f"R {bat_r}%")
-    if bat_c is not None:
-        parts.append(f"Estojo {bat_c}%")
 
     mode = detect_noise_mode(flat)
     active = [mode] if mode in ("anc", "ambient", "off") else []
