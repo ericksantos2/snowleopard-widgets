@@ -128,14 +128,21 @@ def build_status() -> dict[str, Any]:
     if bat_c is not None:
         parts.append(f"Estojo {bat_c}%")
 
+    single_side = (wear_l == "disconnected") != (wear_r == "disconnected")
     mode = normalize_mode(data.get("NoiseControlMode"))
-    active = [mode] if mode else []
+    if single_side:
+        active = ["off"]
+        disabled = ["anc", "ambient"]
+    else:
+        active = [mode] if mode else []
+        disabled = []
     subtitle = " • ".join(parts) if parts else "Conectado"
 
     return {
         "connected": True,
         "subtitle": subtitle,
         "active_actions": active,
+        "disabled_actions": disabled,
     }
 
 
