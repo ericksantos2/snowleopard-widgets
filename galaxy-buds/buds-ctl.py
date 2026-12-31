@@ -114,10 +114,16 @@ def build_status() -> dict[str, Any]:
     parts: list[str] = []
     bat_l = data.get("BatteryLeft")
     bat_r = data.get("BatteryRight")
+    wear_l = str(data.get("WearStateLeft") or "").strip().lower()
+    wear_r = str(data.get("WearStateRight") or "").strip().lower()
     bat_c = resolve_case_battery(data.get("BatteryCase"))
-    if isinstance(bat_l, int) and 0 <= bat_l <= 100:
+    if wear_l == "disconnected":
+        parts.append("L desconectado")
+    elif isinstance(bat_l, int) and 0 <= bat_l <= 100:
         parts.append(f"L {bat_l}%")
-    if isinstance(bat_r, int) and 0 <= bat_r <= 100:
+    if wear_r == "disconnected":
+        parts.append("R desconectado")
+    elif isinstance(bat_r, int) and 0 <= bat_r <= 100:
         parts.append(f"R {bat_r}%")
     if bat_c is not None:
         parts.append(f"Estojo {bat_c}%")
