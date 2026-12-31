@@ -1,127 +1,83 @@
 #!/usr/bin/env python3
-"""Helper CLI para o widget Galaxy Buds 4 no Snow Leopard Modernized.
+"""Helper rápido via D-Bus para o widget Galaxy Buds 4 no Snow Leopard Modernized.
 
-Comunica-se com o GalaxyBudsClient via CLI/IPC D-Bus nativo:
-  - galaxybudsclient device --get-all --json
-  - galaxybudsclient action --execute <Action>
+Fala diretamente com a interface D-Bus do GalaxyBudsClient (sem o overhead de
+inicialização do CLI .NET), respondendo em poucos milissegundos:
+  - Serviço:   me.timschneeberger.GalaxyBudsClient
+  - Device:    /me/timschneeberger/galaxybudsclient/device
+  - App:       /me/timschneeberger/galaxybudsclient
 
 Uso:
   buds-ctl.py status                  # JSON normalizado para o widget
   buds-ctl.py mode <anc|ambient|off>  # Define modo de controle de ruído
-  buds-ctl.py raw                     # Imprime JSON bruto do GalaxyBudsClient
+  buds-ctl.py raw                     # Imprime propriedades brutas do D-Bus
 """
 
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import sys
 from typing import Any
 
+BUS_NAME = "me.timschneeberger.GalaxyBudsClient"
+DEV_PATH = "/me/timschneeberger/galaxybudsclient/device"
+DEV_IFACE = "me.timschneeberger.GalaxyBudsClient.Device"
+APP_PATH = "/me/timschneeberger/galaxybudsclient"
+APP_IFACE = "me.timschneeberger.GalaxyBudsClient.Application"
 
-def find_gbc() -> str | None:
-    return shutil.which("galaxybudsclient") or shutil.which("GalaxyBudsClient")
-
-
-def run_gbc(args: list[str], timeout: float = 3.0) -> tuple[int, str, str]:
-    exe = find_gbc()
-    if not exe:
-        return 127, "", "galaxybudsclient não encontrado no PATH"
-    try:
-        proc = subprocess.run(
-            [exe, *args],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-        return proc.returncode, (proc.stdout or "").strip(), (proc.stderr or "").strip()
-    except subprocess.TimeoutExpired:
-        return 124, "", "timeout ao consultar galaxybudsclient"
-    except OSError as exc:
-        return 1, "", str(exc)
+MODE_TO_DBUS = {
+    "anc": "NoiseReduction",
+    "ambient": "AmbientSound",
+    "off": "Off",
+}
 
 
 def fetch_raw_device() -> tuple[dict[str, Any] | None, str]:
-    code, out, err = run_gbc(["device", "--get-all", "--json"])
-    text = out or err
-    if code != 0 or not out or out.lower().startswith("error:"):
-        return None, text or "Desconectado"
     try:
-        data = json.loads(out)
-    except json.JSONDecodeError:
-        return None, "Resposta inválida do GalaxyBudsClient"
-    if not isinstance(data, dict):
-        return None, "Resposta inesperada"
-    return data, ""
+        proc = subprocess.run(
+            [
+                "busctl",
+                "--user",
+                "--json=short",
+                "call",
+                BUS_NAME,
+                DEV_PATH,
+                "org.freedesktop.DBus.Properties",
+                "GetAll",
+                "s",
+                DEV_IFACE,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+            check=False,
+        )
+    except FileNotFoundError:
+        return None, "busctl não encontrado"
+    except subprocess.TimeoutExpired:
+        return None, "Timeout no D-Bus"
+
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None, "Desconectado"
+
+    try:
+        payload = json.loads(proc.stdout)
+        entries = payload["data"][0]
+        return {k: v["data"] for k, v in entries.items() if isinstance(v, dict) and "data" in v}, ""
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError):
+        return None, "Resposta D-Bus inválida"
 
 
-def flatten_dict(data: dict[str, Any], prefix: str = "") -> dict[str, Any]:
-    flat: dict[str, Any] = {}
-    for key, val in data.items():
-        norm = f"{prefix}{key}".lower().replace("-", "_").replace(" ", "_")
-        if isinstance(val, dict):
-            flat.update(flatten_dict(val, f"{norm}."))
-        else:
-            flat[norm] = val
-    return flat
-
-
-def pick_int(flat: dict[str, Any], candidates: list[str]) -> int | None:
-    for c in candidates:
-        for k, v in flat.items():
-            if k == c or k.endswith(f".{c}"):
-                if isinstance(v, bool):
-                    continue
-                if isinstance(v, (int, float)):
-                    iv = int(v)
-                    if 0 <= iv <= 100:
-                        return iv
-                elif isinstance(v, str) and v.strip().isdigit():
-                    iv = int(v.strip())
-                    if 0 <= iv <= 100:
-                        return iv
-    return None
-
-
-def detect_noise_mode(flat: dict[str, Any]) -> str | None:
-    """Retorna 'anc', 'ambient', 'off' ou None se não identificável."""
-    for key, val in flat.items():
-        if not any(tok in key for tok in ("noisecontrol", "noise_control", "anc_mode", "ambient_mode")):
-            continue
-        if isinstance(val, str):
-            low = val.strip().lower()
-            if "noise" in low or "anc" in low or "cancel" in low or "adaptive" in low:
-                return "anc"
-            if "ambient" in low or "transpar" in low:
-                return "ambient"
-            if "off" in low or "none" in low or "normal" in low or "disabled" in low:
-                return "off"
-        elif isinstance(val, int) and not isinstance(val, bool):
-            # Padrão comum no protocolo Samsung: 0=Off, 1=NoiseCanceling, 2=AmbientSound, 3=Adaptive
-            if val == 0:
-                return "off"
-            if val in (1, 3):
-                return "anc"
-            if val == 2:
-                return "ambient"
-
-    # Fallback para flags booleanas separadas
-    anc_flag = None
-    amb_flag = None
-    for key, val in flat.items():
-        if not isinstance(val, bool):
-            continue
-        if key.endswith("noisecanceling") or key.endswith("noise_canceling") or key.endswith("anc_enabled") or key == "anc":
-            anc_flag = val
-        if key.endswith("ambientsound") or key.endswith("ambient_sound") or key.endswith("ambient_enabled") or key == "ambient":
-            amb_flag = val
-    if anc_flag is True:
+def normalize_mode(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    low = raw.strip().lower()
+    if "noisereduction" in low or "noisecancel" in low or "anc" in low or "adaptive" in low:
         return "anc"
-    if amb_flag is True:
+    if "ambient" in low or "transpar" in low:
         return "ambient"
-    if anc_flag is False or amb_flag is False:
+    if "off" in low or "none" in low or "normal" in low:
         return "off"
     return None
 
@@ -129,30 +85,22 @@ def detect_noise_mode(flat: dict[str, Any]) -> str | None:
 def build_status() -> dict[str, Any]:
     data, err = fetch_raw_device()
     if data is None:
-        if "não encontrado" in err:
-            subtitle = "GalaxyBudsClient não encontrado"
-        elif "no device" in err.lower() or "desconectado" in err.lower():
-            subtitle = "Desconectado"
-        else:
-            subtitle = err
         return {
             "connected": False,
-            "subtitle": subtitle,
+            "subtitle": err or "Desconectado",
             "active_actions": [],
         }
 
-    flat = flatten_dict(data)
-    bat_l = pick_int(flat, ["batteryleft", "battery_left", "left_battery", "battery_l"])
-    bat_r = pick_int(flat, ["batteryright", "battery_right", "right_battery", "battery_r"])
-
     parts: list[str] = []
-    if bat_l is not None:
+    bat_l = data.get("BatteryLeft")
+    bat_r = data.get("BatteryRight")
+    if isinstance(bat_l, int) and 0 <= bat_l <= 100:
         parts.append(f"L {bat_l}%")
-    if bat_r is not None:
+    if isinstance(bat_r, int) and 0 <= bat_r <= 100:
         parts.append(f"R {bat_r}%")
 
-    mode = detect_noise_mode(flat)
-    active = [mode] if mode in ("anc", "ambient", "off") else []
+    mode = normalize_mode(data.get("NoiseControlMode"))
+    active = [mode] if mode else []
     subtitle = " • ".join(parts) if parts else "Conectado"
 
     return {
@@ -163,31 +111,21 @@ def build_status() -> dict[str, Any]:
 
 
 def set_mode(target: str) -> int:
-    target = target.strip().lower()
-    if target not in ("anc", "ambient", "off"):
+    dbus_mode = MODE_TO_DBUS.get(target.strip().lower())
+    if not dbus_mode:
         print(f"Modo inválido: {target}", file=sys.stderr)
         return 2
-
-    data, _ = fetch_raw_device()
-    if data is None:
+    try:
+        proc = subprocess.run(
+            ["busctl", "--user", "call", BUS_NAME, DEV_PATH, DEV_IFACE, "SetNoiseControlMode", "s", dbus_mode],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+            check=False,
+        )
+        return proc.returncode
+    except (OSError, subprocess.SubprocessError):
         return 1
-
-    current = detect_noise_mode(flatten_dict(data))
-    if current == target:
-        return 0
-
-    if target == "anc":
-        code, _, _ = run_gbc(["action", "--execute", "AncToggle"])
-        return code
-    if target == "ambient":
-        code, _, _ = run_gbc(["action", "--execute", "AmbientToggle"])
-        return code
-    # target == "off"
-    if current == "ambient":
-        code, _, _ = run_gbc(["action", "--execute", "AmbientToggle"])
-        return code
-    code, _, _ = run_gbc(["action", "--execute", "AncToggle"])
-    return code
 
 
 def main() -> int:

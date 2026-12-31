@@ -2,23 +2,23 @@
   "name": "Galaxy Buds 4",
   "icon": "audio-headphones-symbolic",
   "description": "Conecte o fone para controlar o ANC",
-  "open_exec": "galaxybudsclient action --execute ToggleManagerVisibility",
+  "open_exec": "busctl --user call me.timschneeberger.GalaxyBudsClient /me/timschneeberger/galaxybudsclient me.timschneeberger.GalaxyBudsClient.Application Activate",
   "status_cmd": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" status",
   "actions": [
     {
       "id": "anc",
       "label": "ANC",
-      "exec": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" mode anc"
+      "exec": "busctl --user call me.timschneeberger.GalaxyBudsClient /me/timschneeberger/galaxybudsclient/device me.timschneeberger.GalaxyBudsClient.Device SetNoiseControlMode s NoiseReduction"
     },
     {
       "id": "ambient",
       "label": "Ambiente",
-      "exec": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" mode ambient"
+      "exec": "busctl --user call me.timschneeberger.GalaxyBudsClient /me/timschneeberger/galaxybudsclient/device me.timschneeberger.GalaxyBudsClient.Device SetNoiseControlMode s AmbientSound"
     },
     {
       "id": "off",
       "label": "Off",
-      "exec": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" mode off"
+      "exec": "busctl --user call me.timschneeberger.GalaxyBudsClient /me/timschneeberger/galaxybudsclient/device me.timschneeberger.GalaxyBudsClient.Device SetNoiseControlMode s Off"
     }
   ]
 }
