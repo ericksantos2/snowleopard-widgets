@@ -3,6 +3,7 @@
   "icon": "audio-headphones-symbolic",
   "description": "Conecte o fone para controlar o ANC",
   "open_exec": "busctl --user call me.timschneeberger.GalaxyBudsClient /me/timschneeberger/galaxybudsclient me.timschneeberger.GalaxyBudsClient.Application Activate",
+  "hide_when_disconnected": true,
   "status_cmd": "python3 \"$HOME/.config/snowleopard/widgets/galaxy-buds/buds-ctl.py\" status",
   "actions": [
     {
