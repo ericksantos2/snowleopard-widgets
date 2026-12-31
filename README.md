@@ -28,16 +28,30 @@ A variante padrão (Clean) não inclui o carregador de widgets.
 ## Widgets disponíveis
 
 ### `galaxy-buds`
-Card para **Galaxy Buds 4** usando o CLI/IPC D-Bus nativo do `galaxybudsclient` (`galaxybudsclient-bin`):
-- Exibe bateria **L / R / Estojo** (quando conectado; mantém o último valor válido do estojo quando a tampa fecha).
-- Botões inline: **ANC**, **Ambiente** e **Off**.
+Card para **Galaxy Buds 4** usando D-Bus direto (`busctl`) do `galaxybudsclient`:
+- Exibe bateria **L / R / Estojo** (mostra `desconectado` em vez de `0%` quando um lado sai do ouvido/estojo).
+- Botões inline: **ANC**, **Ambiente** e **Off** (bloqueados no Off quando apenas um lado está conectado).
+- `hide_when_disconnected: true` (fica oculto quando nenhum Galaxy Buds está conectado).
 - Clique no título do card abre a janela do **GalaxyBudsClient**.
 
-Para inspecionar o JSON bruto retornado pelo seu fone conectado:
+### `weather`
+Card de **Clima** usando a API gratuita **Open-Meteo** (sem chave de API, cache de 15 min):
+- Detecta a cidade automaticamente via `ipwho.is`.
+- Para fixar sua cidade, crie `~/.config/snowleopard/widgets/weather/config.json`:
+  ```json
+  { "city": "São Paulo" }
+  ```
+- Botão **Atualizar** para forçar consulta imediata.
 
-```bash
-python3 galaxy-buds/buds-ctl.py raw
-```
+### `media`
+Card de **Controle de Mídia** via `playerctl` (MPRIS — Spotify, YouTube, VLC, etc.):
+- Mostra música/artista atual e botões `⏮`, `⏯`, `⏭`.
+- Oculta automaticamente quando nenhum player está aberto (`hide_when_disconnected: true`).
+
+### `spotify-playlists`
+Seletor de **Playlists do Spotify** (sem login, sem OAuth, sem precisar de API):
+- Copia `playlists.example.json` para `~/.config/snowleopard/widgets/spotify-playlists/playlists.json` e cole seus links (`https://open.spotify.com/playlist/...`) ou URIs (`spotify:playlist:...`).
+- Abre a playlist direto no app desktop do Spotify e já inicia a reprodução via MPRIS.
 
 ## Contrato do `manifest.json` (v2)
 
@@ -49,7 +63,10 @@ Cada subpasta com um `manifest.json` vira um **card próprio** na aba *Hoje*:
   "icon": "audio-headphones-symbolic",
   "description": "Texto inicial antes do primeiro status_cmd",
   "open_exec": "comando opcional ao clicar no título do card",
+  "hide_when_disconnected": false,
   "status_cmd": "comando opcional que imprime JSON de status",
+  "select_label": "Tocar",
+  "select_exec": "comando opcional com __VALUE__ para o item escolhido no dropdown",
   "actions": [
     {
       "id": "anc",
@@ -66,7 +83,11 @@ Saída JSON esperada de `status_cmd`:
 {
   "connected": true,
   "subtitle": "L 85% • R 90% • Estojo 100%",
-  "active_actions": ["anc"]
+  "active_actions": ["anc"],
+  "disabled_actions": [],
+  "select_items": [
+    { "id": "spotify:playlist:...", "label": "Minha Playlist" }
+  ]
 }
 ```
 

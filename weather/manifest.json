@@ -1,0 +1,14 @@
+{
+  "name": "Clima",
+  "icon": "weather-clear-symbolic",
+  "description": "Carregando previsão...",
+  "open_exec": "xdg-open https://wttr.in/",
+  "status_cmd": "python3 \"$HOME/.config/snowleopard/widgets/weather/weather-ctl.py\" status",
+  "actions": [
+    {
+      "id": "refresh",
+      "label": "Atualizar",
+      "exec": "python3 \"$HOME/.config/snowleopard/widgets/weather/weather-ctl.py\" refresh"
+    }
+  ]
+}

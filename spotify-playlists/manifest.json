@@ -1,0 +1,9 @@
+{
+  "name": "Spotify",
+  "icon": "audio-x-generic-symbolic",
+  "description": "Carregando playlists...",
+  "open_exec": "spotify",
+  "status_cmd": "python3 \"$HOME/.config/snowleopard/widgets/spotify-playlists/spotify-ctl.py\" status",
+  "select_label": "Tocar",
+  "select_exec": "python3 \"$HOME/.config/snowleopard/widgets/spotify-playlists/spotify-ctl.py\" play __VALUE__"
+}

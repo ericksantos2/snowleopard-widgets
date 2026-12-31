@@ -1,0 +1,24 @@
+{
+  "name": "Mídia",
+  "icon": "multimedia-player-symbolic",
+  "description": "Nada tocando",
+  "hide_when_disconnected": true,
+  "status_cmd": "python3 \"$HOME/.config/snowleopard/widgets/media/media-ctl.py\" status",
+  "actions": [
+    {
+      "id": "prev",
+      "label": "⏮",
+      "exec": "python3 \"$HOME/.config/snowleopard/widgets/media/media-ctl.py\" prev"
+    },
+    {
+      "id": "play_pause",
+      "label": "⏯",
+      "exec": "python3 \"$HOME/.config/snowleopard/widgets/media/media-ctl.py\" play-pause"
+    },
+    {
+      "id": "next",
+      "label": "⏭",
+      "exec": "python3 \"$HOME/.config/snowleopard/widgets/media/media-ctl.py\" next"
+    }
+  ]
+}
