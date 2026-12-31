@@ -166,15 +166,55 @@ def get_focused_view() -> tuple[int | None, str]:
     return None, ""
 
 
-def restore_focus_if_stolen(prev_id: int | None, prev_app: str) -> None:
-    if prev_id is None or prev_app.lower() == "spotify":
+def get_spotify_window_state() -> tuple[int | None, bool, bool]:
+    """Retorna (view_id, was_minimized, was_activated) do Spotify via Wayfire IPC."""
+    res = wf_ipc_call("window-rules/list-views")
+    if isinstance(res, dict) and "views" in res:
+        views = res["views"]
+    elif isinstance(res, list):
+        views = res
+    else:
+        return None, False, False
+    for v in views:
+        if not isinstance(v, dict):
+            continue
+        app_id = str(v.get("app-id") or "").lower()
+        if app_id == "spotify":
+            vid = v.get("id")
+            return (
+                vid if isinstance(vid, int) else None,
+                bool(v.get("minimized", False)),
+                bool(v.get("activated", False)),
+            )
+    return None, False, False
+
+
+def restore_spotify_and_focus(
+    prev_id: int | None,
+    prev_app: str,
+    sp_id: int | None,
+    sp_was_min: bool,
+    sp_was_active: bool,
+) -> None:
+    if sp_was_active and not sp_was_min:
         return
-    for _ in range(10):
+    restored_focus = False
+    restored_min = False
+    for _ in range(30):  # até 1.5s
         time.sleep(0.05)
-        cur_id, cur_app = get_focused_view()
-        if cur_id != prev_id and cur_app.lower() == "spotify":
-            wf_ipc_call("window-rules/focus-view", {"id": prev_id})
-            return
+        cur_sp_id, cur_sp_min, cur_sp_active = get_spotify_window_state()
+        target_sp = cur_sp_id if cur_sp_id is not None else sp_id
+        if sp_was_min and not restored_min and target_sp is not None and not cur_sp_min:
+            wf_ipc_call("wm-actions/set-minimized", {"view_id": target_sp, "state": True})
+            restored_min = True
+        if not restored_focus and prev_id is not None and prev_app.lower() != "spotify":
+            cur_id, cur_app = get_focused_view()
+            if cur_id != prev_id and (cur_app.lower() == "spotify" or cur_sp_active):
+                wf_ipc_call("window-rules/focus-view", {"id": prev_id})
+                restored_focus = True
+        if (restored_min or not sp_was_min) and (restored_focus or prev_id is None or prev_app.lower() == "spotify"):
+            if restored_min or restored_focus:
+                return
 
 
 def play_uri(raw: str) -> int:
@@ -184,10 +224,11 @@ def play_uri(raw: str) -> int:
         return 2
 
     prev_id, prev_app = get_focused_view()
+    sp_id, sp_was_min, sp_was_active = get_spotify_window_state()
 
     if spotify_running():
         code, _ = run_playerctl(["open", uri])
-        restore_focus_if_stolen(prev_id, prev_app)
+        restore_spotify_and_focus(prev_id, prev_app, sp_id, sp_was_min, sp_was_active)
         return code
 
     exe = shutil.which("spotify")

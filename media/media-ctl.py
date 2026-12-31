@@ -58,7 +58,7 @@ def build_status() -> dict:
     return {
         "connected": True,
         "subtitle": subtitle,
-        "active_actions": ["play_pause"] if is_playing else [],
+        "active_actions": [],
         "disabled_actions": [],
     }
 
