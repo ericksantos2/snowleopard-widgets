@@ -14,6 +14,23 @@ A variante padrão (Clean) não inclui o carregador de widgets.
 
 ## Instalação dos widgets
 
+### Em uma linha (`curl | bash`)
+
+```bash
+# Instala todos os widgets (clona em ~/.local/share/snowleopard-widgets e cria symlinks)
+curl -fsSL https://raw.githubusercontent.com/ericksantos2/snowleopard-widgets/main/install.sh | bash
+
+# Instala apenas um widget específico
+curl -fsSL https://raw.githubusercontent.com/ericksantos2/snowleopard-widgets/main/install.sh | bash -s -- media
+
+# Copia os arquivos (sem manter o clone em ~/.local/share/snowleopard-widgets)
+curl -fsSL https://raw.githubusercontent.com/ericksantos2/snowleopard-widgets/main/install.sh | bash -s -- --copy
+```
+
+*(Requer `curl` e `git`. Também aceita `--clone-dir DIR`, `--repo URL` e `--ref BRANCH/TAG`.)*
+
+### A partir de um clone local
+
 ```bash
 # Cria symlinks em ~/.config/snowleopard/widgets/ (padrão)
 ./install.sh
