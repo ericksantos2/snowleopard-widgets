@@ -8,16 +8,19 @@
     {
       "id": "prev",
       "label": "⏮",
+      "icon_size": 16,
       "exec": "python3 \"$HOME/.config/snowleopard/widgets/media/media-ctl.py\" prev"
     },
     {
       "id": "play_pause",
       "label": "⏯",
+      "icon_size": 16,
       "exec": "python3 \"$HOME/.config/snowleopard/widgets/media/media-ctl.py\" play-pause"
     },
     {
       "id": "next",
       "label": "⏭",
+      "icon_size": 16,
       "exec": "python3 \"$HOME/.config/snowleopard/widgets/media/media-ctl.py\" next"
     }
   ]
