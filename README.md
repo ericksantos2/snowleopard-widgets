@@ -16,14 +16,21 @@ A variante padrão (Clean) não inclui o carregador de widgets.
 
 ### Em uma linha (`curl | bash`)
 
+Instalar todos os widgets (clona em `~/.local/share/snowleopard-widgets` e cria symlinks):
+
 ```bash
-# Instala todos os widgets (clona em ~/.local/share/snowleopard-widgets e cria symlinks)
 curl -fsSL https://raw.githubusercontent.com/ericksantos2/snowleopard-widgets/main/install.sh | bash
+```
 
-# Instala apenas um widget específico
+Instalar apenas um widget específico:
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/ericksantos2/snowleopard-widgets/main/install.sh | bash -s -- media
+```
 
-# Copia os arquivos (sem manter o clone em ~/.local/share/snowleopard-widgets)
+Copiar os arquivos (sem manter o clone em `~/.local/share/snowleopard-widgets`):
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/ericksantos2/snowleopard-widgets/main/install.sh | bash -s -- --copy
 ```
 
@@ -31,14 +38,21 @@ curl -fsSL https://raw.githubusercontent.com/ericksantos2/snowleopard-widgets/ma
 
 ### A partir de um clone local
 
+Criar symlinks em `~/.config/snowleopard/widgets/` (padrão):
+
 ```bash
-# Cria symlinks em ~/.config/snowleopard/widgets/ (padrão)
 ./install.sh
+```
 
-# Ou instala apenas um widget específico
+Instalar apenas um widget específico:
+
+```bash
 ./install.sh galaxy-buds
+```
 
-# Ou copia os arquivos em vez de criar symlinks
+Copiar os arquivos em vez de criar symlinks:
+
+```bash
 ./install.sh --copy
 ```
 
